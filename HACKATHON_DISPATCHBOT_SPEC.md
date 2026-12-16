@@ -59,63 +59,11 @@ A typical customer message:
 
 ### System Architecture Diagram
 
-```mermaid
-flowchart TD
-    subgraph Stakeholders["End Users & Stakeholders"]
-        Cust["Customer\n(WhatsApp Text / Voice Note)"]
-        Tech["Field Technician\n(WhatsApp)"]
-        Owner["Business Owner\n(Kipps Live Inbox)"]
-    end
+![DispatchBot Dual-Channel System Architecture](docs/images/system_architecture.png)
 
-    subgraph KippsAI["Kipps.AI Platform"]
-        KippsWA["Kipps WhatsApp Agent\n(Intake, Offers, Updates)"]
-        KippsCMS["Kipps Contacts (CRM)\n(Custom Fields, Tags, Stage)"]
-        KippsVoice["Kipps OmniVoice Agent\n(IVR Fallback Call)"]
-        KippsInbox["Kipps Unified Inbox\n(Owner Escalation)"]
-    end
+### 3-Step Autonomous Sequence Diagram
 
-    subgraph DispatchEngine["DispatchBot Orchestration Engine"]
-        NLP["Indic NLP & Entity Parser\n(Issue, Area, Urgency, Lang)"]
-        Roster["Worker Roster & Ranking Engine\n(Skills, Area, Current Load)"]
-        Lock["Atomic Concurrency Locker\n(Prevents Double Assignment)"]
-        StateMgr["Lifecycle State Machine\n(New ➔ Done ➔ Verified)"]
-        VerifyNLP["Post-Job Verification Classifier\n(Detects Doubtful/Unresolved)"]
-    end
-
-    %% Step 1: SAVE
-    Cust -->|1. Request in Tamil/Hindi/English| KippsWA
-    KippsWA -->|Webhook Payload| NLP
-    NLP -->|SAVE: Contact, Custom Fields, Tags| KippsCMS
-
-    %% Step 2: ACTION
-    NLP -->|Dispatch Request| Roster
-    Roster -->|Ranked Tech Candidate| Lock
-    Lock -->|ACTION: Send Job Offer (10m Timer)| KippsWA
-    KippsWA -->|Job Offer with Accept/Decline| Tech
-
-    %% Fallback & Voice Call
-    Tech -.->|Silent / 10m Timeout| KippsVoice
-    KippsVoice -.->|Automated IVR Call| Tech
-
-    %% Step 3: FOLLOW-UP
-    Tech -->|Accepts Job| Lock
-    Lock -->|Transition: Assigned| StateMgr
-    StateMgr -->|Confirmation & ETA| KippsWA
-    KippsWA -->|Assigned Worker Details| Cust
-    StateMgr -->|Status: En Route / Done| KippsCMS
-
-    %% Post-Job Verification
-    StateMgr -->|FOLLOW-UP: Satisfaction Check| KippsWA
-    KippsWA -->|Is your problem fixed?| Cust
-    Cust -->|Feedback Reply| VerifyNLP
-    VerifyNLP -->|Clear 'Yes'| StateMgr
-    StateMgr -->|Status: Verified & Closed| KippsCMS
-
-    %% Escalations
-    VerifyNLP -->|Doubtful / 'No' / Unhappy| KippsInbox
-    Roster -->|All Workers Declined / Unreachable| KippsInbox
-    KippsInbox -->|Contextual Handoff| Owner
-```
+![DispatchBot 3-Step Autonomous Workflow](docs/images/sequence_workflow.png)
 
 ---
 
