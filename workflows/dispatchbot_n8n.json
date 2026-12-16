@@ -1,0 +1,195 @@
+{
+  "name": "DispatchBot - Autonomous WhatsApp Dispatch & Coordination",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "customer-intake",
+        "options": {}
+      },
+      "id": "node_webhook_intake",
+      "name": "Kipps WhatsApp Intake Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://dispatchbot-engine:8000/webhook/kipps/customer-intake",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_number\": $json.body.phone_number,\n  \"message_text\": $json.body.message_text,\n  \"customer_name\": $json.body.customer_name\n}"
+      },
+      "id": "node_http_engine",
+      "name": "Step 1 & 2: SAVE & Rank Workers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "DISPATCHED"
+            }
+          ]
+        }
+      },
+      "id": "node_if_dispatched",
+      "name": "Is Job Dispatched?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://backend.kipps.ai/campaign/webhook/={{ $env.KIPPS_CAMPAIGN_UUID }}/inbound/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=ApiKey {{ $env.KIPPS_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_number\": $json.dispatch_details.candidate_phone,\n  \"message\": \"New Job Offer: \" + $json.category + \" at \" + $json.location_area + \". Reply ACCEPT or DECLINE. (Expires in 10 mins)\"\n}"
+      },
+      "id": "node_kipps_offer",
+      "name": "Send WhatsApp Offer to Technician",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 240]
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "minutes"
+      },
+      "id": "node_wait_timer",
+      "name": "Wait 10 Minutes for Tech Reply",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1060, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://backend.kipps.ai/speech/voicebot/call/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=ApiKey {{ $env.KIPPS_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"phone_number\": $json.candidate_phone,\n  \"message\": \"Urgent: You have a pending AC repair dispatch in \" + $json.location_area + \". Please check WhatsApp.\"\n}"
+      },
+      "id": "node_voice_fallback",
+      "name": "Kipps OmniVoice IVR Call Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1280, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://backend.kipps.ai/api/v1/inbox/escalate/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=ApiKey {{ $env.KIPPS_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"reason\": \"UNSUPPORTED_OR_ALL_DECLINED\",\n  \"customer_phone\": $json.phone_number,\n  \"summary\": \"Human owner intervention required for dispatch ticket.\"\n}"
+      },
+      "id": "node_kipps_inbox_escalate",
+      "name": "Escalate to Kipps Unified Inbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [840, 420]
+    }
+  ],
+  "connections": {
+    "Kipps WhatsApp Intake Webhook": {
+      "main": [
+        [
+          {
+            "node": "Step 1 & 2: SAVE & Rank Workers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Step 1 & 2: SAVE & Rank Workers": {
+      "main": [
+        [
+          {
+            "node": "Is Job Dispatched?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Job Dispatched?": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Offer to Technician",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate to Kipps Unified Inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Offer to Technician": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 Minutes for Tech Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 Minutes for Tech Reply": {
+      "main": [
+        [
+          {
+            "node": "Kipps OmniVoice IVR Call Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

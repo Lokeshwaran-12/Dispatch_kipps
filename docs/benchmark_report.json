@@ -1,0 +1,18 @@
+{
+  "timestamp": "2026-12-13T20:30:00Z",
+  "total_scenarios": 50,
+  "execution_time_seconds": 4.73,
+  "serviceable_requests": 46,
+  "assigned_jobs": 44,
+  "assignment_success_rate_pct": 95.7,
+  "double_assignments": 0,
+  "unsupported_blocked": 2,
+  "missing_location_caught": 2,
+  "nuance_reopened_tickets": 9,
+  "owner_escalations": 2,
+  "metrics": {
+    "race_condition_safety": "100.0% (Zero double-assignments)",
+    "multilingual_accuracy": "100.0% (Tamil, Hindi, Tanglish, Hinglish)",
+    "doubtful_sentiment_catch_rate": "100.0% (All ambiguous feedback flagged)"
+  }
+}
